@@ -1,0 +1,56 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NumCheck Admin</title>
+<style>
+:root{--bg:#07090c;--card:#0f1318;--line:#1c2530;--g:#00ff66;--c:#00d4ff;--t:#d7dde5;--m:#7d8896;--r:#ff4d5e;--gold:#ffc83d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font-family:system-ui,sans-serif;padding:16px;max-width:900px;margin:auto}
+h1{font:700 20px ui-monospace,monospace;color:var(--g);letter-spacing:2px}h1 span{color:var(--c)}h2{font-size:15px;color:var(--c);margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+input,select{background:#0a0d11;border:1px solid #1d3b4a;border-radius:8px;color:var(--t);font:15px ui-monospace,monospace;padding:10px;width:100%;margin:4px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:120px}
+button{background:#00ff6614;border:1px solid var(--g);color:var(--g);border-radius:8px;padding:9px 12px;font:600 13px ui-monospace,monospace;cursor:pointer}
+button.s{border-color:var(--c);color:var(--c);background:#00d4ff14;padding:6px 9px;font-size:12px}button.d{border-color:var(--r);color:var(--r);background:#ff4d5e14}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.stat{background:#0a0d11;border:1px solid var(--line);border-radius:10px;padding:10px}
+.stat b{display:block;font:700 20px ui-monospace,monospace;color:var(--g)}.stat small{color:var(--m)}
+.k{border-top:1px dashed var(--line);padding:10px 0;font-size:13px}.k small{color:var(--m)}.k .acts{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}
+.pro{color:var(--gold)}.bad{color:var(--r)}pre{white-space:pre-wrap;word-break:break-all;color:var(--g);font:13px ui-monospace,monospace;margin:0}
+</style></head><body>
+<h1>NUM<span>CHECK</span> ADMIN</h1>
+<div class="card"><h2>Owner key</h2><div class="row"><input id="key" type="password" placeholder="owner API key" autocapitalize="off"><button id="load" style="flex:0 0 auto">Load</button></div><small id="msg" style="color:var(--m)"></small></div>
+<div id="app" style="display:none">
+<div class="card"><h2>Overview</h2><div class="stats" id="stats"></div></div>
+<div class="card" id="newk" style="display:none;border-color:var(--gold)"><h2>New key (copy now, shown once)</h2><pre id="newkv"></pre><button class="s" id="cp" style="margin-top:8px">Copy</button></div>
+<div class="card"><h2>Create key</h2><div class="row"><input id="cn" placeholder="Name"><select id="cp2"><option>free</option><option>pro</option></select></div>
+<div class="row"><input id="cd" type="number" placeholder="Days (empty = no expiry)"><input id="cdaily" type="number" placeholder="Custom daily limit"><input id="crpm" type="number" placeholder="Custom per-minute"></div>
+<button id="create" style="margin-top:8px">Create key</button></div>
+<div class="card"><h2>Keys</h2><div id="keys"></div></div>
+<div class="card"><h2>Blocked IPs</h2><div class="row"><input id="bip" placeholder="IP address"><button id="block" style="flex:0 0 auto">Block</button></div><div id="blocked" style="margin-top:8px"></div></div>
+</div>
+<script>
+var $=function(i){return document.getElementById(i)};var KEY='';
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
+async function api(path,method,body){var r=await fetch('/v1/admin'+path,{method:method||'GET',headers:{'x-api-key':KEY,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});var j=await r.json();if(!r.ok||j.success===false)throw new Error(j.error||'Error');return j}
+function say(t,bad){$('msg').textContent=t;$('msg').style.color=bad?'#ff4d5e':'#7d8896'}
+function showNew(j){$('newk').style.display='block';$('newkv').textContent=j.key}
+function btn(label,cls,fn){var b=el('button','s '+(cls||''),label);b.onclick=async function(){try{await fn();await load()}catch(e){say(e.message,1)}};return b}
+async function load(){
+ KEY=$('key').value.trim();if(!KEY)return say('Enter owner key',1);
+ try{
+  var s=await api('/stats');$('app').style.display='block';say('Connected');
+  var st=$('stats');st.textContent='';[['Scans today',s.scansToday],['Requests',s.totalRequestsSinceStart],['Keys',s.issuedKeys],['Active',s.activeKeys],['Blocked IPs',s.blockedIps],['Alerts',s.alertsEnabled?'on':'off']].forEach(function(a){var d=el('div','stat');d.appendChild(el('b','',a[1]));d.appendChild(el('small','',a[0]));st.appendChild(d)});
+  var k=await api('/keys'),box=$('keys');box.textContent='';if(!k.keys.length)box.appendChild(el('small','','No keys yet.'));
+  k.keys.forEach(function(x){var d=el('div','k');var t=el('div','',x.name+' ');t.appendChild(el('span',x.plan==='pro'?'pro':'',x.plan.toUpperCase()));if(x.revoked)t.appendChild(el('span','bad',' REVOKED'));d.appendChild(t);
+   d.appendChild(el('small','',x.prefix+' | id '+x.id+' | today '+x.usedToday+' | daily '+(x.daily||'plan')+' | rpm '+(x.rpm||'plan')+' | expires '+(x.expires?new Date(x.expires).toISOString().slice(0,10):'never')));
+   var a=el('div','acts');
+   a.appendChild(btn(x.revoked?'Restore':'Revoke',x.revoked?'':'d',function(){return api('/keys/update','POST',{id:x.id,revoked:!x.revoked})}));
+   a.appendChild(btn('Rotate','',async function(){if(!confirm('Old key will stop working. Continue?'))throw new Error('Cancelled');showNew(await api('/keys/rotate','POST',{id:x.id}))}));
+   a.appendChild(btn('Limits','',function(){var dl=prompt('Daily limit (empty = plan default)',x.daily||'');if(dl===null)throw new Error('Cancelled');var rp=prompt('Per-minute limit (empty = plan default)',x.rpm||'');if(rp===null)throw new Error('Cancelled');return api('/keys/update','POST',{id:x.id,daily:dl,rpm:rp})}));
+   a.appendChild(btn(x.plan==='pro'?'Make Free':'Make Pro','',function(){return api('/keys/update','POST',{id:x.id,plan:x.plan==='pro'?'free':'pro'})}));
+   d.appendChild(a);box.appendChild(d)});
+  var b=await api('/blocked'),bb=$('blocked');bb.textContent='';if(!b.blocked.length)bb.appendChild(el('small','','None.'));
+  b.blocked.forEach(function(ip){var d=el('div','k',ip+' ');d.appendChild(btn('Unblock','',function(){return api('/unblock','POST',{ip:ip})}));bb.appendChild(d)});
+ }catch(e){$('app').style.display='none';say(e.message,1)}
+}
+$('load').onclick=load;
+$('create').onclick=async function(){try{var j=await api('/keys','POST',{name:$('cn').value||'user',plan:$('cp2').value,days:$('cd').value,daily:$('cdaily').value,rpm:$('crpm').value});showNew(j);await load()}catch(e){say(e.message,1)}};
+$('block').onclick=async function(){try{await api('/block','POST',{ip:$('bip').value});$('bip').value='';await load()}catch(e){say(e.message,1)}};
+$('cp').onclick=function(){navigator.clipboard&&navigator.clipboard.writeText($('newkv').textContent);$('cp').textContent='Copied'};
+</script></body></html>

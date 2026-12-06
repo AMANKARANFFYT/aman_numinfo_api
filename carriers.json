@@ -1,0 +1,6 @@
+{
+  "_note": "India carrier/circle table. Key = first 4 digits of the 10-digit number. Fill from the public TRAI numbering plan. Results are approximate (number portability).",
+  "series": {
+    "_example_9999": { "carrier": "Example Carrier", "circle": "Example Circle" }
+  }
+}

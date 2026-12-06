@@ -1,0 +1,32 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "NumCheck API", "version": "4.0.0", "description": "Phone number validation and public metadata. No personal data." },
+  "servers": [{ "url": "/" }],
+  "components": {
+    "securitySchemes": { "ApiKey": { "type": "apiKey", "in": "header", "name": "x-api-key" } },
+    "schemas": {
+      "Scan": { "type": "object", "properties": {
+        "input": {"type":"string"}, "valid": {"type":"boolean"}, "possible": {"type":"boolean"}, "country": {"type":"string","nullable":true},
+        "countryCallingCode": {"type":"string"}, "lineType": {"type":"string"}, "carrier": {"type":"object","nullable":true, "description":"Pro"},
+        "timezone": {"type":"string","nullable":true,"description":"Pro"}, "patternFlags": {"type":"array","items":{"type":"string"},"description":"Pro"},
+        "spamScore": {"type":"integer","description":"Pro, 0-100"}, "international": {"type":"string"}, "national": {"type":"string"}, "e164": {"type":"string"},
+        "whatsappLink": {"type":"string","description":"Pro"}, "telegramLink": {"type":"string","description":"Pro"} } },
+      "Error": { "type": "object", "properties": { "success": {"type":"boolean"}, "code": {"type":"string"}, "error": {"type":"string"}, "requestId": {"type":"string"} } }
+    }
+  },
+  "security": [{ "ApiKey": [] }],
+  "paths": {
+    "/health": { "get": { "security": [], "summary": "Service status", "responses": { "200": { "description": "OK" } } } },
+    "/v1/scan": { "get": { "summary": "Check one number", "parameters": [{ "name": "number", "in": "query", "required": true, "schema": { "type": "string" } }],
+      "responses": { "200": { "description": "Result", "content": { "application/json": { "schema": { "type": "object", "properties": { "success": {"type":"boolean"}, "data": { "$ref": "#/components/schemas/Scan" } } } } } }, "401": { "description": "Invalid key" }, "429": { "description": "Rate or daily limit" } } } },
+    "/v1/bulk": { "post": { "summary": "Check many numbers (duplicates removed)", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "properties": { "numbers": { "type": "array", "items": { "type": "string" } } } } } } },
+      "responses": { "200": { "description": "Results" }, "400": { "description": "Bad request or plan bulk limit" } } } },
+    "/v1/usage": { "get": { "summary": "Your plan and remaining limit", "responses": { "200": { "description": "Usage" } } } },
+    "/v1/admin/keys": { "get": { "summary": "Owner: list keys" }, "post": { "summary": "Owner: create key {name, plan, days, daily, rpm}" }, "delete": { "summary": "Owner: revoke key (?id=)" } },
+    "/v1/admin/keys/update": { "post": { "summary": "Owner: change plan, limits, expiry, name, revoked" } },
+    "/v1/admin/keys/rotate": { "post": { "summary": "Owner: replace a key with a new secret" } },
+    "/v1/admin/block": { "post": { "summary": "Owner: block IP {ip}" } },
+    "/v1/admin/unblock": { "post": { "summary": "Owner: unblock IP {ip}" } },
+    "/v1/admin/stats": { "get": { "summary": "Owner: overall stats" } }
+  }
+}

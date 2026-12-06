@@ -1,0 +1,11 @@
+{
+  "name": "numcheck-complete",
+  "version": "3.0.0",
+  "private": true,
+  "engines": { "node": ">=18" },
+  "scripts": { "api": "node server.js", "bot": "node bot.js" },
+  "dependencies": {
+    "libphonenumber-js": "^1.11.0",
+    "telegraf": "^4.16.3"
+  }
+}

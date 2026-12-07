@@ -22,8 +22,12 @@ function alertOwner(text) {
   fetch('https://api.telegram.org/bot' + AT + '/sendMessage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: AC, text }) }).catch(() => {});
 }
 
-const KEYFILE = path.join(__dirname, 'keys.json');
-const USEFILE = path.join(__dirname, 'usage.json');
+// On Vercel the disk is read-only except /tmp (temporary). Owner key MUST come from the API_KEY env variable there.
+const ON_VERCEL = !!process.env.VERCEL;
+const NEEDS_ENV = ON_VERCEL && !process.env.API_KEY;
+const DATA_DIR = ON_VERCEL ? '/tmp' : __dirname;
+const KEYFILE = path.join(DATA_DIR, 'keys.json');
+const USEFILE = path.join(DATA_DIR, 'usage.json');
 const PLANS = {
   anon:  { daily: 20,       rpm: 10,  bulk: 3,  full: false },
   free:  { daily: 100,      rpm: 20,  bulk: 5,  full: false },
@@ -44,14 +48,15 @@ for (const k of Object.keys(store.keys)) {            // migrate old plain-text 
   if (k.startsWith('nc_')) { store.keys[sha(k)] = { ...store.keys[k], prefix: k.slice(0, 7) + '...' }; delete store.keys[k]; migrated = true; }
 }
 function persist() {
+  if (NEEDS_ENV) return;
   const o = { keys: store.keys, blocked: store.blocked };
   if (!process.env.API_KEY) o.owner = store.owner;
   fs.writeFileSync(KEYFILE + '.tmp', JSON.stringify(o, null, 2));
   fs.renameSync(KEYFILE + '.tmp', KEYFILE);
 }
 if (process.env.API_KEY) store.owner = process.env.API_KEY;
-else if (!store.owner) { store.owner = newKey(); console.log('OWNER KEY (save it now):', store.owner); }
-if (migrated || !fs.existsSync(KEYFILE)) persist();
+else if (!store.owner && !NEEDS_ENV) { store.owner = newKey(); console.log('OWNER KEY (save it now):', store.owner); }
+if (!NEEDS_ENV && (migrated || !fs.existsSync(KEYFILE))) { try { persist(); } catch (e) { console.log('persist failed:', e.message); } }
 
 let usage = {};
 try { usage = JSON.parse(fs.readFileSync(USEFILE, 'utf8')); } catch (e) {}
@@ -105,7 +110,7 @@ function shape(d, plan) {
 const publicRec = (h, v) => ({ id: h.slice(0, 12), prefix: v.prefix, name: v.name, plan: v.plan, created: v.created, expires: v.expires, revoked: v.revoked, daily: v.daily || null, rpm: v.rpm || null, usedToday: usedToday(h) });
 
 // ---------- server ----------
-http.createServer(async (req, res) => {
+const server = http.createServer(async (req, res) => {
   const t0 = Date.now();
   const rid = crypto.randomBytes(6).toString('hex');
   const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').toString().split(',')[0].trim();
@@ -123,6 +128,8 @@ http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
     const p = url.pathname.replace(/^\/v1/, '') || '/';
     totalRequests++;
+
+    if (NEEDS_ENV && p !== '/health') return fail(500, 'NO_API_KEY', 'Set API_KEY in Vercel > Settings > Environment Variables, then redeploy.');
 
     if (req.method === 'GET' && !req.url.startsWith('/v1')) {
       if (p === '/' || p === '/docs') return html(landing);
@@ -249,7 +256,12 @@ http.createServer(async (req, res) => {
   } finally {
     console.log(`${new Date().toISOString()} ${ip} ${req.method} ${req.url.split('?')[0]} ${status} ${planName} ${Date.now() - t0}ms`);
   }
-}).listen(PORT, () => console.log('NumCheck API v4 on port ' + PORT));
+});
+
 process.on('uncaughtException', (e) => console.log('Error:', e.message));
-const bye = () => { saveUsage(); process.exit(0); };
-process.on('SIGINT', bye); process.on('SIGTERM', bye);
+if (require.main === module) {              // normal run: node server.js
+  server.listen(PORT, () => console.log('NumCheck API v4 on port ' + PORT));
+  const bye = () => { saveUsage(); process.exit(0); };
+  process.on('SIGINT', bye); process.on('SIGTERM', bye);
+}
+module.exports = (req, res) => server.emit('request', req, res);   // Vercel handler

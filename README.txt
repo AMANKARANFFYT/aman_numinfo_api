@@ -13,7 +13,7 @@ FOLDER
 1) SETUP (Termux)
   pkg update && pkg install nodejs tmux -y      (Node 18+ needed)
   cd numcheck-complete
-  nano config.env     -> set BOT_TOKEN and ADMIN_ID  (API_KEY is aman643400)
+  nano config.env     -> set BOT_TOKEN and ADMIN_ID  (API_KEY is YOUR_API_KEY)
 
 2) RUN
   API only : bash start-api.sh     then open http://localhost:3000   (docs)  and /panel  (admin panel)
@@ -26,7 +26,7 @@ FOLDER
   Keys are stored hashed. A new key is shown ONCE, copy it immediately.
 
 4) API
-  curl -H "x-api-key: aman643400" "http://localhost:3000/v1/scan?number=9876543210"
+  curl -H "x-api-key: YOUR_API_KEY" "http://localhost:3000/v1/scan?number=9876543210"
   POST /v1/bulk {"numbers":[...]}  (duplicates removed)   GET /v1/usage   GET /openapi.json   GET /health
   Plans: free 100/day (basic fields) | pro 5000/day (+carrier, timezone, spamScore, flags, links) | owner unlimited
   Alerts: when a key hits its daily limit you get a Telegram message (needs BOT_TOKEN + ADMIN_ID).
@@ -44,9 +44,9 @@ FOLDER
   then: node import-carriers.js yourfile.csv      (restart API/bot afterwards)
 
 7) DEPLOY (Render/Railway/Docker)
-  Start command: node server.js  (bot: node bot.js). Set env API_KEY (use a long random key, not aman643400).
+  Start command: node server.js  (bot: node bot.js). Set env API_KEY (use a long random key, not YOUR_API_KEY).
   keys.json and usage.json must live on a PERSISTENT disk or issued keys are lost on redeploy.
 
 SECURITY
-  config.env holds secrets: never upload it. aman643400 is easy to guess; for a public server use:
+  config.env holds secrets: never upload it. YOUR_API_KEY is easy to guess; for a public server use:
   node -e "console.log('nc_'+require('crypto').randomBytes(12).toString('hex'))"

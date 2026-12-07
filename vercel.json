@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }],
+  "rewrites": [{ "source": "/:path*", "destination": "/api/index?__path=:path*" }],
   "functions": {
     "api/index.js": { "includeFiles": "{server.js,check.js,landing.js,panel.html,openapi.json,carriers.json}" }
   }

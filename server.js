@@ -126,12 +126,18 @@ const server = http.createServer(async (req, res) => {
   try {
     if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end(); }
     const url = new URL(req.url, 'http://x');
-    const p = url.pathname.replace(/^\/v1/, '') || '/';
+    let pathname = url.pathname;
+    // Vercel rewrite passes the original path as ?__path=... (see vercel.json)
+    if (url.searchParams.has('__path')) {
+      pathname = '/' + decodeURIComponent(url.searchParams.get('__path')).replace(/^\/+/, '');
+      url.searchParams.delete('__path');
+    }
+    const p = pathname.replace(/^\/v1/, '') || '/';
     totalRequests++;
 
     if (NEEDS_ENV && p !== '/health') return fail(500, 'NO_API_KEY', 'Set API_KEY in Vercel > Settings > Environment Variables, then redeploy.');
 
-    if (req.method === 'GET' && !req.url.startsWith('/v1')) {
+    if (req.method === 'GET' && !pathname.startsWith('/v1')) {
       if (p === '/' || p === '/docs') return html(landing);
       if (p === '/panel') return html(panelHtml);
     }
@@ -250,7 +256,7 @@ const server = http.createServer(async (req, res) => {
         return reply(200, { success: true, blocked: store.blocked });
       }
     }
-    return fail(404, 'NOT_FOUND', 'Route not found');
+    return reply(404, { success: false, code: 'NOT_FOUND', error: 'Route not found', path: p, method: req.method });
   } catch (e) {
     return fail(400, 'BAD_REQUEST', e.message);
   } finally {
